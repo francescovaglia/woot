@@ -5,6 +5,11 @@ import Foundation
 public struct PushNotice: Decodable, Sendable, Equatable {
     public let title: String
     public let url: URL
+    /// `<notification type>_<conversation>_<notification>`, such as `conversation_mention_42_7`.
+    public let tag: String?
+
+    /// Mentions are the only notices about a private note; every other kind is about the chat.
+    public var isMention: Bool { tag?.hasPrefix("conversation_mention_") == true }
 
     /// The server the link points to, to check it matches the signed-in one.
     public var host: String? { url.host() }
