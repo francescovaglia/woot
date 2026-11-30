@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import ChatwootAPI
+import ChatwootModels
 @testable import ChatwootPush
 
 /// The fixture was encrypted by the `web-push` gem that Chatwoot itself uses.
@@ -63,5 +64,25 @@ private extension Data {
         var base64 = string.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
         base64 += String(repeating: "=", count: (4 - base64.count % 4) % 4)
         self = Data(base64Encoded: base64)!
+    }
+
+    /// Chat 614 on 30/11: the bot's "drafting" note landed in the same second as the
+    /// customer's "Hi", and the notification showed the note instead of the customer.
+    @Test func notificationShowsTheCustomerNotTheBotsNote() throws {
+        let at = { (id: Int) in Date(timeIntervalSince1970: TimeInterval(id)) }
+        let chat = [
+            Message(id: 1, conversationID: 614, kind: .incoming, content: "Hi", createdAt: at(1)),
+            Message(id: 2, conversationID: 614, kind: .outgoing, content: "⏳ drafting", isPrivate: true, createdAt: at(2)),
+            Message(id: 3, conversationID: 614, kind: .activity, content: "Assigned", createdAt: at(3)),
+            Message(id: 4, conversationID: 614, kind: .outgoing, content: "gone", createdAt: at(4), isDeleted: true),
+        ]
+        #expect(chat.notificationSubject(includingNotes: false)?.id == 1)
+        #expect(chat.notificationSubject(includingNotes: true)?.id == 2)
+
+        let decode = { (tag: String) in
+            try JSONDecoder().decode(PushNotice.self, from: Data(#"{"title":"t","tag":"\#(tag)","url":"https://c.example.com/app/accounts/1/conversations/614"}"#.utf8))
+        }
+        #expect(try decode("conversation_mention_614_9").isMention)
+        #expect(try !decode("participating_conversation_new_message_614_9").isMention)
     }
 }

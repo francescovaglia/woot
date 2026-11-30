@@ -50,9 +50,14 @@ struct NotificationDetails: Sendable {
               notice.accountID == session.accountID, let id = notice.conversationID else { return details }
         details.conversationID = id
         let api = AccountAPI(accountID: session.accountID)
-        guard let conversation = try? await ChatwootClient(session: session).send(api.conversation(id)) else { return details }
-        details.title = conversation.contact.name
-        if let message = conversation.lastMessage, let text = message.text ?? message.attachments.first?.summary {
+        let client = ChatwootClient(session: session)
+        // Not the conversation's last message: that is often a bot's note written in the
+        // same second as the customer's message, and the customer's words would never show.
+        async let conversation = try? client.send(api.conversation(id))
+        async let messages = try? client.send(api.messages(in: id))
+        details.title = await conversation?.contact.name
+        if let message = await messages?.notificationSubject(includingNotes: notice.isMention),
+           let text = message.text ?? message.attachments.first?.summary {
             details.body = message.isPrivate ? String(localized: "Note: \(text)") : text
         }
         return details

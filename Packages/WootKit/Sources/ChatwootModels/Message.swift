@@ -60,6 +60,19 @@ public struct Message: Identifiable, Hashable, Sendable {
     }
 }
 
+extension BidirectionalCollection where Element == Message {
+    /// The message a notification should show: the newest one written in the chat.
+    /// Notes are skipped unless asked for, because a bot's note ("drafting a reply…")
+    /// lands in the same second as the customer's message that set it off.
+    public func notificationSubject(includingNotes: Bool) -> Message? {
+        last { message in
+            (message.kind == .incoming || message.kind == .outgoing) && !message.isDeleted
+                && (includingNotes || !message.isPrivate)
+                && (message.text != nil || !message.attachments.isEmpty)
+        }
+    }
+}
+
 extension Message: Decodable {
     private enum CodingKeys: String, CodingKey {
         case id, content, status, sender, attachments
